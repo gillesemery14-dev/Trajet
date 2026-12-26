@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Bus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bus">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14181c">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+:root{--fond:#14181c;--carte:#20262c;--texte:#f4f6f7;--doux:#a9b2ba;--retard:#ff9d3c;--rouge:#ff7b7b;--vert:#5fd08a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:17px/1.35 -apple-system,system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:auto}
+h2{font-size:22px;margin:0 0 2px}
+section{margin-bottom:28px}
+.sous{color:var(--doux);font-size:15px;margin:0 0 10px}
+.ligne{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;background:var(--carte);
+  border-radius:14px;padding:12px 14px;margin-bottom:8px;font-variant-numeric:tabular-nums}
+.heure{font-size:24px;font-weight:700;line-height:1.15;white-space:nowrap}
+.plus{color:var(--retard);font-size:16px;font-weight:600}
+.avance{color:var(--vert);font-size:16px;font-weight:600}
+.doux{color:var(--doux);font-size:15px}
+.arrivee{font-weight:600}
+.rouge{color:var(--rouge)}
+.annule .heure{text-decoration:line-through;color:var(--rouge);font-weight:500}
+footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+button{font:inherit;font-weight:600;color:var(--texte);background:#33404b;border:0;border-radius:12px;min-height:44px;padding:0 18px}
+button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<main>
+<section>
+  <h2>Vers Taudaz</h2>
+  <p class="sous">m1 à Vigie, puis 701 à Bourdonnette</p>
+  <div id="aller"></div>
+</section>
+<section>
+  <h2>Vers Bourdonnette</h2>
+  <p class="sous">701 à Taudaz</p>
+  <div id="retour"></div>
+</section>
+<footer><span id="etat" class="doux">Chargement…</span><button id="actualiser">Actualiser</button></footer>
+</main>
+<script>
+"use strict";
+// --- Réglages ---
+const MINUTES_CHANGEMENT = 1;  // temps pour passer du m1 au 701
+const NOMBRE = 4;              // départs affichés par trajet
+const SECONDES = 60;           // actualisation (le service se renouvelle toutes les 30 s)
+const TRAJET_M1 = 5;           // Vigie → Bourdonnette, si le service ne le donne pas
+
+const API = "https://transport.opendata.ch/v1/stationboard";
+const MIN = 60000;
+const ARRETS = { vigie: "Lausanne, Vigie", bourdonnette: "Lausanne, Bourdonnette", taudaz: "Préverenges, Taudaz" };
+const donnees = {}, recu = {}, erreurs = {};
+let enCours = false;
+const el = id => document.getElementById(id);
+
+function lireDate(t) {   // Safari exige "+01:00" et non "+0100"
+  return t ? Date.parse(t.replace(/([+-]\d\d)(\d\d)$/, "$1:$2")) : NaN;
+}
+function heure(t) {
+  return t == null || isNaN(t) ? "–" : new Date(t).toLocaleTimeString("fr-CH", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zurich" });
+}
+function passage(s, sens, retardConnu = 0) {
+  const ts = s[sens + "Timestamp"];
+  const prevu = ts ? ts * 1000 : lireDate(s[sens]);
+  let estime = lireDate(s.prognosis && s.prognosis[sens]);
+  if (isNaN(estime)) estime = prevu + (typeof s.delay === "number" ? s.delay * MIN : retardConnu);
+  return { prevu, estime };
+}
+function arrivee(trajet, nom, dep) {
+  for (const p of trajet.passList || []) {
+    if (!p.station || !nom.test(p.station.name || "")) continue;
+    const a = passage(p, "arrival", dep.estime - dep.prevu);
+    if (!isNaN(a.prevu) && a.prevu > dep.prevu) return a;
+  }
+  return null;
+}
+function lire(liste, nom) {
+  return liste.map(t => {
+    const d = passage(t.stop, "departure");
+    return { ...d, supprime: t.cancelled === true, vers: t.to || "", ligne: t.number || "", arrivee: arrivee(t, nom, d) };
+  }).filter(b => !isNaN(b.prevu)).sort((a, b) => a.estime - b.estime);
+}
+function metros() {
+  return lire(donnees.vigie || [], /Bourdonnette$/)
+    .filter(b => !/Flon/.test(b.vers) && !/^N\d/.test(b.ligne) && (b.arrivee || /Renens|EPFL|UNIL|Bourdonnette$/.test(b.vers)))
+    .map(b => ({ ...b, arrivee: b.arrivee || { prevu: b.prevu + TRAJET_M1 * MIN, estime: b.estime + TRAJET_M1 * MIN } }));
+}
+function bus701() {      // certains 701 s'arrêtent à Préverenges, village, avant Taudaz
+  return lire(donnees.bourdonnette || [], /Taudaz/)
+    .filter(b => b.arrivee || /Tolochenaz|Morges/.test(b.vers)).sort((a, b) => a.prevu - b.prevu);
+}
+function correspondance(m, bus) {
+  const marge = MINUTES_CHANGEMENT * MIN;
+  const prevue = bus.find(b => b.prevu >= m.arrivee.prevu + marge) || null;
+  const reelle = bus.filter(b => !b.supprime && b.estime >= m.arrivee.estime + marge)
+    .sort((a, b) => a.estime - b.estime)[0] || null;
+  const perdue = prevue && prevue !== reelle && (!reelle || reelle.estime > prevue.estime);
+  return { prevue, reelle, note: perdue ? `701 de ${heure(prevue.prevu)} ${prevue.supprime ? "supprimé" : "raté"}` : "" };
+}
+function limiter(liste, supprime) {   // les départs supprimés ne comptent pas dans NOMBRE
+  let n = 0;
+  return liste.filter(x => n < NOMBRE && (supprime(x) || ++n));
+}
+// Pour chaque 701, garde seulement le dernier m1 qui permet de l'attraper
+function utiles(liste, bus) {
+  const tous = liste.map(m => {
+    const c = correspondance(m, bus);
+    return { m, c, cible: m.supprime ? c.prevue : c.reelle };
+  });
+  let garde = tous.filter(x => x.cible && !tous.some(y => y !== x && y.cible === x.cible
+    && y.m.estime > x.m.estime && (!y.m.supprime || x.m.supprime)));
+  if (!garde.some(x => !x.m.supprime)) garde = tous;
+  return limiter(garde, x => x.m.supprime);
+}
+
+// --- Affichage ---
+function noeud(classe, ...contenu) {
+  const e = document.createElement("div");
+  e.className = classe;
+  e.append(...contenu);
+  return e;
+}
+function retard(b) {
+  const r = Math.round((b.estime - b.prevu) / MIN);
+  const s = document.createElement("span");
+  if (r) { s.className = r > 0 ? "plus" : "avance"; s.textContent = " " + (r > 0 ? "+" : "−") + Math.abs(r); }
+  return s;
+}
+function attente(b) {
+  const n = Math.max(0, Math.floor((b.estime - Date.now()) / MIN));
+  return n === 0 ? "maintenant" : n < 60 ? `dans ${n} min` : `dans ${Math.floor(n / 60)} h ${String(n % 60).padStart(2, "0")}`;
+}
+function ligne(b, ...droite) {
+  const gauche = noeud("", noeud("heure", heure(b.prevu), b.supprime ? "" : retard(b)));
+  if (!b.supprime) gauche.append(noeud("doux", attente(b)));
+  return noeud("ligne" + (b.supprime ? " annule" : ""), gauche, noeud("", ...(b.supprime ? [noeud("rouge", "Supprimé")] : droite)));
+}
+function vide(cle) {
+  return noeud("ligne doux", erreurs[cle] ? "Horaires indisponibles" : recu[cle] ? "Aucun départ trouvé" : "Chargement…");
+}
+function afficher() {
+  const futur = b => b.estime > Date.now() - MIN / 2;
+  const aller = utiles(metros().filter(futur), bus701()).map(({ m, c }) => {
+    const b = c.reelle, droite = [];
+    if (b) droite.push(noeud("arrivee", "Taudaz " + heure(b.arrivee && b.arrivee.estime)),
+      noeud("doux", `701 à ${heure(b.prevu)}`, retard(b)),
+      noeud("doux", `Bourdonnette ${heure(m.arrivee.estime)}`));
+    else droite.push(noeud("doux", `Bourdonnette ${heure(m.arrivee.estime)}, 701 inconnu`));
+    if (c.note) droite.push(noeud("rouge", c.note));
+    return ligne(m, ...droite);
+  });
+  const retour = limiter(lire(donnees.taudaz || [], /Bourdonnette$/)
+    .filter(b => futur(b) && /Bourdonnette$/.test(b.vers)), b => b.supprime)
+    .map(b => ligne(b, noeud("arrivee", "Bourdonnette " + heure(b.arrivee && b.arrivee.estime))));
+  el("aller").replaceChildren(...(aller.length ? aller : [vide("vigie")]));
+  el("retour").replaceChildren(...(retour.length ? retour : [vide("taudaz")]));
+
+  const dates = Object.values(recu), rates = Object.keys(ARRETS).filter(k => erreurs[k]);
+  const maj = dates.length ? "Mis à jour à " + heure(Math.min(...dates)) : "";
+  el("etat").textContent = rates.length ? "Problème de connexion. " + maj : maj || "Chargement…";
+  el("etat").className = rates.length ? "rouge" : "doux";
+}
+async function charger(cle) {
+  const stop = new AbortController();
+  const minuteur = setTimeout(() => stop.abort(), 15000);
+  try {
+    const r = await fetch(`${API}?station=${encodeURIComponent(ARRETS[cle])}&limit=100&showCancelled=1`, { signal: stop.signal, cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    if (!Array.isArray(j.stationboard)) throw new Error("réponse");
+    donnees[cle] = j.stationboard;
+    recu[cle] = Date.now();
+    erreurs[cle] = false;
+  } catch (e) {
+    erreurs[cle] = true;
+  } finally {
+    clearTimeout(minuteur);
+  }
+}
+async function actualiser() {
+  if (enCours) return;
+  enCours = true;
+  el("actualiser").disabled = true;
+  await Promise.all(Object.keys(ARRETS).map(charger));
+  enCours = false;
+  el("actualiser").disabled = false;
+  afficher();
+}
+el("actualiser").addEventListener("click", actualiser);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) actualiser(); });
+setInterval(() => { if (!document.hidden) actualiser(); }, SECONDES * 1000);
+setInterval(() => { if (!document.hidden && Object.keys(recu).length) afficher(); }, 10000);
+actualiser();
+</script>
+</body>
+</html>
