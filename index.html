@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="Bus">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#14181c">
-<link rel="apple-touch-icon" href="icon.png">
-<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icone-tl-mbc.png">
+<link rel="icon" href="icone-tl-mbc.png">
 <style>
 :root{--fond:#14181c;--carte:#20262c;--texte:#f4f6f7;--doux:#a9b2ba;--retard:#ff9d3c;--rouge:#ff7b7b;--vert:#5fd08a}
 *{box-sizing:border-box}
@@ -21,15 +21,20 @@ h2{font-size:22px;margin:0 0 4px;display:flex;align-items:center;gap:10px}
 h2 img{flex:none}
 section{margin-bottom:28px}
 .sous{color:var(--doux);font-size:15px;margin:0 0 10px}
-.ligne{display:grid;grid-template-columns:128px minmax(0,1fr);gap:12px;align-items:center;background:var(--carte);
+.ligne{display:grid;grid-template-columns:146px minmax(0,1fr);gap:12px;align-items:center;background:var(--carte);
   border-radius:14px;padding:12px 14px;margin-bottom:8px;font-variant-numeric:tabular-nums}
-.heure{font-size:24px;font-weight:700;line-height:1.15;white-space:nowrap}
+.heure{font-size:27px;font-weight:700;line-height:1.15;white-space:nowrap}
 .plus{color:var(--retard);font-size:15px;font-weight:600}
 .avance{color:var(--vert);font-size:15px;font-weight:600}
 .doux{color:var(--doux);font-size:15px}
+.attente{font-size:18px;font-weight:600}
 .arrivee{font-weight:600}
 .rouge{color:var(--rouge)}
 .annule .heure{text-decoration:line-through;color:var(--rouge);font-weight:500}
+nav{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:8px;margin-bottom:24px}
+nav button{padding:0 6px;min-height:52px;background:var(--carte);color:var(--doux)}
+nav button[aria-pressed=true]{background:#f4f6f7;color:#14181c}
+[hidden]{display:none}
 footer{display:flex;justify-content:space-between;align-items:center;gap:12px}
 button{font:inherit;font-weight:600;color:var(--texte);background:#33404b;border:0;border-radius:12px;min-height:44px;padding:0 18px}
 button:disabled{opacity:.5}
@@ -37,18 +42,27 @@ button:disabled{opacity:.5}
 </head>
 <body>
 <main>
-<section>
+<nav>
+  <button data-vue="vigie">Vigie</button>
+  <button data-vue="metro">Dans le m1</button>
+  <button data-vue="taudaz">Taudaz</button>
+</nav>
+<section id="vue-vigie">
   <h2><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFMAAABUCAYAAAD+twu4AAAE5klEQVR42u2dS4/cRBCAv7IdYJNd2Dz2AIkgkfJASOGAEAISIRYlICSQkOAnJOKSI0g5c+SChMTjwgmEOPED4ALcgMseEHDhFUgQhIDIJptdMnZxcJl0Rht27Lhn7NkqydqZtT1uf139qq6uFsYgqipAYl8LEdHg3DzwKPA0cAR4RkTOqaqE17WUjl3AW8AMoG2/ZxYRYAIIoCJSAHlw7pABXAQeA3ZbWi4BRYzMtIyZAZ6L9d5ZRO0rgnNzwIPA48Ax4DAwF95usK/GLiTAZXu2Wma3JUXWkvYhIvmQ9h0AHgaOA0eBfUO3V9dWGZC2/HI3ksSOtmE200yDyDrad78V3eOmfdvX0b4qA9Khc72XRjAriKq6D3gIeMrqwEM30L6qCsiYYsnqaqSIFKr6JHDatG/XkIYVQXFK2USSNahvCivKi/Z5WPs2FcA2WvMrBrEAtuByXUva5L5xtb5TD9PFYTpMh+kwXRymw3SYLv87AlLVrOb1sTOhSpOoPaym5G1b6EdOuIgMalw/AFDVy8Qz3v5RM02d0sxXawwLE2CV0mLepoZWz78NeFlVlxtkQgKsAe+JyMUYc0gbvkTDotRVyYGDIvJ9ZS4M54BUdQ/wNRGnLf5poGFJxHozb1g9CHCh4f2tmeCyjrXq6U3AzCZpyfKukcN0mA7TxWE6TIfp4jAdJt13QsgbOE6lkcfXTUdA+SSdwDK655FxMxm1fZLuORnwSk0NmAFOAVsjpGcN+ABYqTnGrkxwK8Dfk3JTlAa+mTPAz8DOFs1Y1e/8BewWkStEcMOOboJT1bQGeLWiJBEzd4eq/hY8rxY382BmUtMWec3cjZ3YXEQGk7CUe9fIYTpMF4fpMB2mw3RxmA7TYbo4TIfpMF0cpsN0mA7TxWE6TIfp0nWY0ucYH12Deasd9DFkRROYBe17S1TgbgHmN5NmXhemjHaX+iXAXZtJM9coQ/EQyfvt3qmHGXhXrFJG+mvbOaqCdzSoTqZbM82d5s+IaVlU1b2lR44mUwszeLlfI2lmDtwOnLaSkI4KVFVl0vCzhkXxTCQfyNSK90lVXRKRtw1UukGaquCn2keY347BZ/RNVd0PvC4iZ0bQzHlgAfilbf/OKM6uQcjHR4BPKV24NVLLW/3ueXvWl8APwLJp8A5gD2XE2P3Anfb9mIh8rqpp5S45zvXmdV8Q4CvgLLA3IsyqDl0AXrBjFNlKHxogy91ERJaBz8bgO54G4XWrEJNFELczPK7atXN96rRX93w4ps51ZfxIgwgMSfC/8JwAs33qZw4sjPjHwDdVa9qh7t623gUjFZEV4LUOwpztG8zCOsjvAl8EK926IL2qM/8bp4vIKvAi1xZBFa6ZDWO1W8u+BJwMGoDCYTYHmorI+8AJ654klGHOdMIwpXfTFiKSG9B3gGeB74L4QpOAOjuptZOtWFkMaCYiH1Hu6fMG5XY0WTCSySNNeVTgqt0Ltm0AcxDrkLb3AArirx22uvR5rk1FrLdtgwRFUkYYymrwWYbuB1gCHggbymBsfjfwU2dW9Y66L1BgZNgJPGHHEeAe6760+ewVyqmUi8AnwIlwR5ggbXcAL1HOgGrnYQ7vFRQudFXVLWbhuQ84AByk3KVqgXLJ9Rxl2Mcs0MIB5VTJJcol1BeA34FzwI/296z9PT8p8xvAv4ZL4kGiv1rgAAAAAElFTkSuQmCC" alt="tl" height="28">Vers Taudaz</h2>
   <p class="sous">m1 à Vigie, puis 701 à Bourdonnette</p>
   <div id="aller"></div>
 </section>
-<section>
+<section id="vue-metro" hidden>
+  <h2><img src="data:image/png;base64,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" alt="MBC" height="17">Vers Taudaz</h2>
+  <p class="sous">701 à Bourdonnette</p>
+  <div id="metro"></div>
+</section>
+<section id="vue-taudaz" hidden>
   <h2><img src="data:image/png;base64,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" alt="MBC" height="17">Vers Bourdonnette</h2>
   <p class="sous">701 à Taudaz</p>
   <div id="retour"></div>
 </section>
 <footer><span id="etat" class="doux">Chargement…</span><button id="actualiser">Actualiser</button></footer>
-<p class="doux">Page personnelle, non officielle.</p>
 </main>
 <script>
 "use strict";
@@ -144,7 +158,7 @@ function attente(b) {
 }
 function ligne(b, ...droite) {
   const gauche = noeud("", noeud("heure", heure(b.prevu), b.supprime ? "" : retard(b)));
-  if (!b.supprime) gauche.append(noeud("doux", attente(b)));
+  if (!b.supprime) gauche.append(noeud("attente", attente(b)));
   return noeud("ligne" + (b.supprime ? " annule" : ""), gauche, noeud("", ...(b.supprime ? [noeud("rouge", "Supprimé")] : droite)));
 }
 function vide(cle) {
@@ -164,6 +178,9 @@ function afficher() {
   const retour = limiter(lire(donnees.taudaz || [], /Bourdonnette$/)
     .filter(b => futur(b) && /Bourdonnette$/.test(b.vers)), b => b.supprime)
     .map(b => ligne(b, noeud("arrivee", "Bourdonnette " + heure(b.arrivee && b.arrivee.estime))));
+  const metro = limiter(bus701().filter(futur).sort((a, b) => a.estime - b.estime), b => b.supprime)
+    .map(b => ligne(b, noeud("arrivee", "Taudaz " + heure(b.arrivee && b.arrivee.estime))));
+  el("metro").replaceChildren(...(metro.length ? metro : [vide("bourdonnette")]));
   el("aller").replaceChildren(...(aller.length ? aller : [vide("vigie")]));
   el("retour").replaceChildren(...(retour.length ? retour : [vide("taudaz")]));
 
@@ -198,6 +215,21 @@ async function actualiser() {
   el("actualiser").disabled = false;
   afficher();
 }
+// La page se souvient du dernier trajet choisi
+function choisir(vue) {
+  const boutons = [...document.querySelectorAll("nav button")];
+  if (!boutons.some(b => b.dataset.vue === vue)) vue = "vigie";
+  for (const b of boutons) {
+    b.setAttribute("aria-pressed", b.dataset.vue === vue);
+    el("vue-" + b.dataset.vue).hidden = b.dataset.vue !== vue;
+  }
+  try { localStorage.setItem("vue", vue); } catch (e) { }
+}
+for (const b of document.querySelectorAll("nav button")) b.addEventListener("click", () => { choisir(b.dataset.vue); scrollTo(0, 0); });
+let derniere = null;
+try { derniere = localStorage.getItem("vue"); } catch (e) { }
+choisir(derniere);
+
 el("actualiser").addEventListener("click", actualiser);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) actualiser(); });
 setInterval(() => { if (!document.hidden) actualiser(); }, SECONDES * 1000);
